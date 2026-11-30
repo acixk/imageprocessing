@@ -1,21 +1,23 @@
 #pragma once
 
-#include <QMainWindow>
 #include <QImage>
+#include <QMainWindow>
 #include <QStack>
-#include <QTranslator>
 #include <QString>
+#include <QTranslator>
 
+class QAction;
+class QCloseEvent;
+class QDockWidget;
+class QEvent;
 class QLabel;
+class QMenu;
+class QPushButton;
 class QScrollArea;
 class QSlider;
 class QSpinBox;
-class QAction;
-class QMenu;
+class QStackedWidget;
 class QToolBar;
-class QDockWidget;
-class QCloseEvent;
-class QEvent;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -63,8 +65,11 @@ private:
     void loadSettings();
     void saveSettings();
 
+    bool isSupportedExtension(const QString &filePath) const;
+    bool loadAndValidateImage(const QString &filePath, QImage &outImage, QString &errorReason) const;
     void setWorkingImage(const QImage &img, bool pushUndo = true, bool markModified = true);
     void refreshCanvasDisplay();
+    void showEmptyDisplay(const QString &statusMessage = QString());
     void updateActionStates();
     bool maybeSaveChanges();
     void updateStatusPixelInfo(const QPoint &widgetPos);
@@ -85,11 +90,22 @@ private:
     QString m_defaultSaveFormat = QStringLiteral("PNG");
     QTranslator m_translator;
 
-    // UI 元件
+    // 中央顯示區元件（QStackedWidget 分離空白區與畫布區）
+    QStackedWidget *m_centralStack = nullptr;
+    QWidget *m_emptyPage = nullptr;
+    QLabel *m_emptyTitleLabel = nullptr;
+    QLabel *m_emptyHintLabel = nullptr;
+    QPushButton *m_emptyOpenBtn = nullptr;
+    QPushButton *m_emptyNewBtn = nullptr;
+
     QScrollArea *m_scrollArea = nullptr;
     QLabel *m_canvasLabel = nullptr;
+
+    // 狀態列元件
+    QLabel *m_statusImageLabel = nullptr;
     QLabel *m_statusPixelLabel = nullptr;
 
+    // Dock 面板元件
     QDockWidget *m_colorDock = nullptr;
     QSlider *m_brightnessSlider = nullptr;
     QSpinBox *m_brightnessSpin = nullptr;

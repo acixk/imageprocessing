@@ -1,19 +1,20 @@
-#include "MainWindow.h"
-
+#include "mainwindow.h"
+#include <QComboBox>
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
-#include <QCheckBox>
 #include <QCloseEvent>
 #include <QColor>
-#include <QComboBox>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDockWidget>
 #include <QEvent>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
+#include <QFrame>
 #include <QHBoxLayout>
+#include <QImageReader>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
@@ -25,6 +26,7 @@
 #include <QSettings>
 #include <QSlider>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QStatusBar>
 #include <QStyle>
 #include <QTabWidget>
@@ -45,10 +47,13 @@ MainWindow::MainWindow(QWidget *parent)
     createColorDock();
     createPixelDock();
 
+    m_statusImageLabel = new QLabel(this);
     m_statusPixelLabel = new QLabel(this);
+    statusBar()->addPermanentWidget(m_statusImageLabel);
     statusBar()->addPermanentWidget(m_statusPixelLabel);
 
     retranslateUi();
+    refreshCanvasDisplay();
     updateActionStates();
     resize(1080, 700);
 }
@@ -71,7 +76,6 @@ void MainWindow::onSwitchLanguage(const QString &langCode) {
     m_language = langCode;
     qApp->removeTranslator(&m_translator);
 
-    // 若已準備 .qm 翻譯檔（例如 translations/app_en_US.qm），可在此載入
     const QString qmPath = QStringLiteral(":/i18n/app_%1.qm").arg(langCode);
     if (m_translator.load(qmPath)) {
         qApp->installTranslator(&m_translator);
@@ -158,7 +162,6 @@ void MainWindow::createMenusAndToolBars() {
     m_editMenu->addAction(m_settingsAct);
 
     m_imageMenu = menuBar()->addMenu(QString());
-    // 面板開關動作於 createColorDock / createPixelDock 建立後加入
 
     m_langMenu = menuBar()->addMenu(QString());
     m_langMenu->addAction(m_langZhTwAct);
@@ -181,16 +184,93 @@ void MainWindow::createMenusAndToolBars() {
 }
 
 void MainWindow::createCentralCanvas() {
-    m_scrollArea = new QScrollArea(this);
-    m_scrollArea->setAlignment(Qt::AlignCenter);
+    m_centralStack = new QStackedWidget(this);
 
-    m_canvasLabel = new QLabel(this);
+    // 頁面 0：空白影像顯示區
+    m_emptyPage = new QWidget(m_centralStack);
+    m_emptyPage->setStyleSheet(QStringLiteral("background-color: #2b2f36;"));
+
+    auto *emptyLayout = new QVBoxLayout(m_emptyPage);
+    emptyLayout->setAlignment(Qt::AlignCenter);
+
+    auto *guideCard = new QFrame(m_emptyPage);
+    guideCard->setFixedSize(440, 240);
+    guideCard->setStyleSheet(QStringLiteral(
+        "QFrame {"
+        "  border: 2px dashed #6c757d;"
+        "  border-radius: 12px;"
+        "  background-color: #343a40;"
+        "}"
+        ));
+
+    auto *cardLayout = new QVBoxLayout(guideCard);
+    cardLayout->setAlignment(Qt::AlignCenter);
+    cardLayout->setSpacing(12);
+    cardLayout->setContentsMargins(24, 24, 24, 24);
+
+    m_emptyTitleLabel = new QLabel(guideCard);
+    m_emptyTitleLabel->setAlignment(Qt::AlignCenter);
+    m_emptyTitleLabel->setStyleSheet(QStringLiteral(
+        "border: none; color: #f8f9fa; font-size: 16px; font-weight: bold;"
+        ));
+
+    m_emptyHintLabel = new QLabel(guideCard);
+    m_emptyHintLabel->setAlignment(Qt::AlignCenter);
+    m_emptyHintLabel->setStyleSheet(QStringLiteral(
+        "border: none; color: #adb5bd; font-size: 12px;"
+        ));
+
+    auto *btnRow = new QHBoxLayout();
+    btnRow->setSpacing(10);
+
+    m_emptyOpenBtn = new QPushButton(style()->standardIcon(QStyle::SP_DialogOpenButton), QString(), guideCard);
+    m_emptyOpenBtn->setMinimumHeight(34);
+    m_emptyOpenBtn->setStyleSheet(QStringLiteral(
+        "QPushButton {"
+        "  background-color: #00adb5; color: #ffffff; border: none;"
+        "  border-radius: 6px; padding: 6px 16px; font-weight: bold;"
+        "}"
+        "QPushButton:hover { background-color: #00c4cd; }"
+        ));
+    connect(m_emptyOpenBtn, &QPushButton::clicked, this, &MainWindow::onOpenImage);
+
+    m_emptyNewBtn = new QPushButton(style()->standardIcon(QStyle::SP_FileIcon), QString(), guideCard);
+    m_emptyNewBtn->setMinimumHeight(34);
+    m_emptyNewBtn->setStyleSheet(QStringLiteral(
+        "QPushButton {"
+        "  background-color: #495057; color: #f8f9fa; border: 1px solid #6c757d;"
+        "  border-radius: 6px; padding: 6px 16px;"
+        "}"
+        "QPushButton:hover { background-color: #5c636a; }"
+        ));
+    connect(m_emptyNewBtn, &QPushButton::clicked, this, &MainWindow::onNewBlankImage);
+
+    btnRow->addWidget(m_emptyOpenBtn);
+    btnRow->addWidget(m_emptyNewBtn);
+
+    cardLayout->addWidget(m_emptyTitleLabel);
+    cardLayout->addWidget(m_emptyHintLabel);
+    cardLayout->addSpacing(4);
+    cardLayout->addLayout(btnRow);
+
+    emptyLayout->addWidget(guideCard);
+
+    // 頁面 1：影像畫布捲動區
+    m_scrollArea = new QScrollArea(m_centralStack);
+    m_scrollArea->setAlignment(Qt::AlignCenter);
+    m_scrollArea->setStyleSheet(QStringLiteral("QScrollArea { background-color: #2b2f36; border: none; }"));
+
+    m_canvasLabel = new QLabel(m_scrollArea);
     m_canvasLabel->setAlignment(Qt::AlignCenter);
     m_canvasLabel->setMouseTracking(true);
+    m_canvasLabel->setStyleSheet(QStringLiteral("border: 1px solid #555b64; background-color: #ffffff;"));
     m_canvasLabel->installEventFilter(this);
 
     m_scrollArea->setWidget(m_canvasLabel);
-    setCentralWidget(m_scrollArea);
+
+    m_centralStack->addWidget(m_emptyPage);
+    m_centralStack->addWidget(m_scrollArea);
+    setCentralWidget(m_centralStack);
 }
 
 void MainWindow::createColorDock() {
@@ -201,7 +281,6 @@ void MainWindow::createColorDock() {
     auto *panel = new QWidget(m_colorDock);
     auto *layout = new QVBoxLayout(panel);
 
-    // 亮度控制
     auto *brightRow = new QHBoxLayout();
     m_brightnessSlider = new QSlider(Qt::Horizontal, panel);
     m_brightnessSlider->setRange(-100, 100);
@@ -210,7 +289,6 @@ void MainWindow::createColorDock() {
     brightRow->addWidget(m_brightnessSlider);
     brightRow->addWidget(m_brightnessSpin);
 
-    // 對比控制
     auto *contrastRow = new QHBoxLayout();
     m_contrastSlider = new QSlider(Qt::Horizontal, panel);
     m_contrastSlider->setRange(-100, 100);
@@ -235,7 +313,6 @@ void MainWindow::createColorDock() {
     m_colorDockAct = m_colorDock->toggleViewAction();
     m_imageMenu->addAction(m_colorDockAct);
 
-    // 滑桿與 SpinBox 雙向同步，並觸發即時預覽
     connect(m_brightnessSlider, &QSlider::valueChanged, m_brightnessSpin, &QSpinBox::setValue);
     connect(m_brightnessSpin, qOverload<int>(&QSpinBox::valueChanged), m_brightnessSlider, &QSlider::setValue);
     connect(m_contrastSlider, &QSlider::valueChanged, m_contrastSpin, &QSpinBox::setValue);
@@ -301,7 +378,7 @@ void MainWindow::retranslateUi() {
     if (m_openAct) m_openAct->setText(isZh ? QStringLiteral("開啟影像...") : QStringLiteral("Open Image..."));
     if (m_saveAct) m_saveAct->setText(isZh ? QStringLiteral("儲存") : QStringLiteral("Save"));
     if (m_saveAsAct) m_saveAsAct->setText(isZh ? QStringLiteral("另存新檔...") : QStringLiteral("Save As..."));
-    if (m_exitAct) m_exitAct->setText(isZh ? QStringLiteral("離開") : QStringLiteral("Exit"));
+    if (m_exitAct) m_exitAct->setText(isZh ? QStringLiteral("結束") : QStringLiteral("Exit"));
 
     if (m_undoAct) m_undoAct->setText(isZh ? QStringLiteral("復原") : QStringLiteral("Undo"));
     if (m_resetAct) m_resetAct->setText(isZh ? QStringLiteral("重設為原圖") : QStringLiteral("Reset to Original"));
@@ -319,16 +396,69 @@ void MainWindow::retranslateUi() {
 
     if (m_tutorialAct) m_tutorialAct->setText(isZh ? QStringLiteral("使用教學") : QStringLiteral("Tutorial"));
 
-    if (m_currentImage.isNull() && m_canvasLabel) {
-        m_canvasLabel->setText(isZh
-                                   ? QStringLiteral("目前尚無影像\n請由「檔案」開啟圖片或建立空白影像")
-                                   : QStringLiteral("No image loaded\nOpen an image or create a blank one from File"));
+    if (m_emptyTitleLabel) {
+        m_emptyTitleLabel->setText(isZh ? QStringLiteral("空白影像顯示區") : QStringLiteral("Blank Image Display Area"));
+    }
+    if (m_emptyHintLabel) {
+        m_emptyHintLabel->setText(isZh
+                                      ? QStringLiteral("目前尚無影像\n請開啟 PNG / JPG / BMP 圖片或建立空白影像")
+                                      : QStringLiteral("No image loaded\nOpen a PNG/JPG/BMP image or create a blank one"));
+    }
+    if (m_emptyOpenBtn) {
+        m_emptyOpenBtn->setText(isZh ? QStringLiteral("開啟影像") : QStringLiteral("Open Image"));
+    }
+    if (m_emptyNewBtn) {
+        m_emptyNewBtn->setText(isZh ? QStringLiteral("新增空白影像") : QStringLiteral("New Blank Image"));
     }
 
-    if (m_statusPixelLabel && m_statusPixelLabel->text().isEmpty()) {
+    if (m_statusImageLabel && m_currentImage.isNull()) {
+        m_statusImageLabel->setText(isZh ? QStringLiteral("影像: 無") : QStringLiteral("Image: None"));
+    }
+    if (m_statusPixelLabel && m_currentImage.isNull()) {
         m_statusPixelLabel->setText(isZh ? QStringLiteral("座標: (-, -) | RGB: (-, -, -)")
                                          : QStringLiteral("Pos: (-, -) | RGB: (-, -, -)"));
     }
+}
+
+bool MainWindow::isSupportedExtension(const QString &filePath) const {
+    const QString ext = QFileInfo(filePath).suffix().toLower();
+    return ext == QStringLiteral("png") ||
+           ext == QStringLiteral("jpg") ||
+           ext == QStringLiteral("jpeg") ||
+           ext == QStringLiteral("bmp");
+}
+
+bool MainWindow::loadAndValidateImage(const QString &filePath,
+                                      QImage &outImage,
+                                      QString &errorReason) const {
+    const QFileInfo info(filePath);
+    if (!info.exists() || !info.isFile()) {
+        errorReason = QStringLiteral("找不到指定的檔案或路徑無效。");
+        return false;
+    }
+
+    if (!isSupportedExtension(filePath)) {
+        errorReason = QStringLiteral("僅支援 PNG、JPG 與 BMP 影像格式。");
+        return false;
+    }
+
+    QImageReader reader(filePath);
+    reader.setAutoTransform(true);
+    const QImage loaded = reader.read();
+    if (loaded.isNull()) {
+        errorReason = reader.errorString().isEmpty()
+        ? QStringLiteral("影像內容損毀或無法解碼。")
+        : reader.errorString();
+        return false;
+    }
+
+    outImage = loaded.convertToFormat(QImage::Format_RGB32);
+    if (outImage.isNull() || outImage.width() <= 0 || outImage.height() <= 0) {
+        errorReason = QStringLiteral("轉換影像像素資料失敗。");
+        return false;
+    }
+
+    return true;
 }
 
 void MainWindow::onNewBlankImage() {
@@ -366,19 +496,27 @@ void MainWindow::onOpenImage() {
         this,
         QStringLiteral("開啟影像"),
         QString(),
-        QStringLiteral("Images (*.png *.jpg *.jpeg *.bmp);;All Files (*)")
+        QStringLiteral("Images (*.png *.jpg *.jpeg *.bmp)")
         );
     if (filePath.isEmpty()) {
+        statusBar()->showMessage(QStringLiteral("已取消開啟影像"), 2000);
         return;
     }
 
-    QImage loaded(filePath);
-    if (loaded.isNull()) {
-        QMessageBox::warning(this, QStringLiteral("開啟失敗"), QStringLiteral("無法讀取此影像檔案。"));
+    QImage loadedImage;
+    QString errorReason;
+    if (!loadAndValidateImage(filePath, loadedImage, errorReason)) {
+        QMessageBox::warning(
+            this,
+            QStringLiteral("無法開啟影像"),
+            QStringLiteral("檔案「%1」無法載入。\n原因：%2")
+                .arg(QFileInfo(filePath).fileName(), errorReason)
+            );
+        statusBar()->showMessage(QStringLiteral("開啟失敗：%1").arg(errorReason), 3000);
         return;
     }
 
-    m_originalImage = loaded.convertToFormat(QImage::Format_RGB32);
+    m_originalImage = loadedImage;
     m_currentFilePath = filePath;
     m_undoStack.clear();
     m_isAdjustingColor = false;
@@ -491,14 +629,35 @@ void MainWindow::setWorkingImage(const QImage &img, bool pushUndo, bool markModi
 
 void MainWindow::refreshCanvasDisplay() {
     if (m_currentImage.isNull()) {
-        m_canvasLabel->setPixmap(QPixmap());
-        retranslateUi();
+        showEmptyDisplay();
         return;
     }
 
+    m_centralStack->setCurrentWidget(m_scrollArea);
     const QPixmap pix = QPixmap::fromImage(m_currentImage);
     m_canvasLabel->setPixmap(pix);
     m_canvasLabel->resize(pix.size());
+
+    const QString displayName = m_currentFilePath.isEmpty()
+                                    ? QStringLiteral("空白影像")
+                                    : QFileInfo(m_currentFilePath).fileName();
+    m_statusImageLabel->setText(
+        QStringLiteral("檔名: %1 | 尺寸: %2 x %3")
+            .arg(displayName)
+            .arg(m_currentImage.width())
+            .arg(m_currentImage.height())
+        );
+}
+
+void MainWindow::showEmptyDisplay(const QString &statusMessage) {
+    m_canvasLabel->setPixmap(QPixmap());
+    m_canvasLabel->resize(0, 0);
+    m_centralStack->setCurrentWidget(m_emptyPage);
+
+    retranslateUi();
+    if (!statusMessage.isEmpty()) {
+        statusBar()->showMessage(statusMessage, 3000);
+    }
 }
 
 void MainWindow::onUndo() {
@@ -567,7 +726,6 @@ void MainWindow::onApplyColorAdjustments() {
         return;
     }
 
-    // 將調整前的基準圖推入 Undo，並標記為已修改
     if (m_undoStack.size() >= m_maxUndoSteps) {
         m_undoStack.removeFirst();
     }
@@ -591,7 +749,9 @@ void MainWindow::onApplyPixelChange() {
         QMessageBox::warning(
             this,
             QStringLiteral("座標超出範圍"),
-            QStringLiteral("請輸入 0 ~ %1 的 X 與 0 ~ %2 的 Y。").arg(m_currentImage.width() - 1).arg(m_currentImage.height() - 1)
+            QStringLiteral("請輸入 0 ~ %1 的 X 與 0 ~ %2 的 Y。")
+                .arg(m_currentImage.width() - 1)
+                .arg(m_currentImage.height() - 1)
             );
         return;
     }
@@ -644,7 +804,7 @@ void MainWindow::onOpenTutorialDialog() {
     guideBrowser->setHtml(QStringLiteral(
         "<h3>快速上手步驟</h3>"
         "<ol>"
-        "<li><b>新增／開啟影像</b>：從「檔案」建立空白畫布或開啟本機圖片。</li>"
+        "<li><b>新增／開啟影像</b>：從「檔案」或空白顯示區建立空白畫布，或開啟 PNG / JPG / BMP 圖片。</li>"
         "<li><b>更改顏色</b>：在右側「更改顏色」面板調整亮度與對比，可即時預覽並按「套用色彩調整」。</li>"
         "<li><b>更改像素</b>：在右側「更改像素」面板輸入座標與 RGB，或於畫布點擊定位後修改像素。</li>"
         "<li><b>復原／重設與存檔</b>：隨時可復原、重設回原圖，完成後儲存或另存新檔。</li>"
@@ -691,7 +851,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             auto *me = static_cast<QMouseEvent *>(event);
             if (me->button() == Qt::LeftButton) {
                 updateStatusPixelInfo(me->pos());
-                // 點擊畫布時，順便把座標帶入「更改像素」面板方便編輯
                 const int x = me->pos().x();
                 const int y = me->pos().y();
                 if (x >= 0 && x < m_currentImage.width() && y >= 0 && y < m_currentImage.height()) {
