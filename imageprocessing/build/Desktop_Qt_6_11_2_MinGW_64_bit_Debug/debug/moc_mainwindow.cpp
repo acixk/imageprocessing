@@ -49,10 +49,25 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         "onColorPreviewChanged",
         "onApplyColorAdjustments",
         "onApplyPixelChange",
+        "onRotateCw90",
+        "onRotateCcw90",
+        "onRotate180",
+        "onFlipHorizontal",
+        "onFlipVertical",
+        "onRotateAnglePreviewChanged",
+        "onApplyRotation",
+        "onScalePreviewChanged",
+        "onApplyScale",
+        "onOpacityPreviewChanged",
+        "onApplyOpacity",
+        "onCropRectChanged",
+        "onResetCropRect",
+        "onApplyCrop",
         "onSwitchLanguage",
         "langCode",
         "onOpenSettingsDialog",
-        "onOpenTutorialDialog"
+        "onOpenTutorialDialog",
+        "onOpenDesignSummaryDialog"
     };
 
     QtMocHelpers::UintData qt_methods {
@@ -74,14 +89,44 @@ template <> constexpr inline auto MainWindow::qt_create_metaobjectdata<qt_meta_t
         QtMocHelpers::SlotData<void()>(9, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onApplyPixelChange'
         QtMocHelpers::SlotData<void()>(10, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onRotateCw90'
+        QtMocHelpers::SlotData<void()>(11, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onRotateCcw90'
+        QtMocHelpers::SlotData<void()>(12, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onRotate180'
+        QtMocHelpers::SlotData<void()>(13, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onFlipHorizontal'
+        QtMocHelpers::SlotData<void()>(14, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onFlipVertical'
+        QtMocHelpers::SlotData<void()>(15, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onRotateAnglePreviewChanged'
+        QtMocHelpers::SlotData<void()>(16, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onApplyRotation'
+        QtMocHelpers::SlotData<void()>(17, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onScalePreviewChanged'
+        QtMocHelpers::SlotData<void()>(18, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onApplyScale'
+        QtMocHelpers::SlotData<void()>(19, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onOpacityPreviewChanged'
+        QtMocHelpers::SlotData<void()>(20, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onApplyOpacity'
+        QtMocHelpers::SlotData<void()>(21, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onCropRectChanged'
+        QtMocHelpers::SlotData<void()>(22, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onResetCropRect'
+        QtMocHelpers::SlotData<void()>(23, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onApplyCrop'
+        QtMocHelpers::SlotData<void()>(24, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onSwitchLanguage'
-        QtMocHelpers::SlotData<void(const QString &)>(11, 2, QMC::AccessPrivate, QMetaType::Void, {{
-            { QMetaType::QString, 12 },
+        QtMocHelpers::SlotData<void(const QString &)>(25, 2, QMC::AccessPrivate, QMetaType::Void, {{
+            { QMetaType::QString, 26 },
         }}),
         // Slot 'onOpenSettingsDialog'
-        QtMocHelpers::SlotData<void()>(13, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(27, 2, QMC::AccessPrivate, QMetaType::Void),
         // Slot 'onOpenTutorialDialog'
-        QtMocHelpers::SlotData<void()>(14, 2, QMC::AccessPrivate, QMetaType::Void),
+        QtMocHelpers::SlotData<void()>(28, 2, QMC::AccessPrivate, QMetaType::Void),
+        // Slot 'onOpenDesignSummaryDialog'
+        QtMocHelpers::SlotData<void()>(29, 2, QMC::AccessPrivate, QMetaType::Void),
     };
     QtMocHelpers::UintData qt_properties {
     };
@@ -116,9 +161,24 @@ void MainWindow::qt_static_metacall(QObject *_o, QMetaObject::Call _c, int _id, 
         case 6: _t->onColorPreviewChanged(); break;
         case 7: _t->onApplyColorAdjustments(); break;
         case 8: _t->onApplyPixelChange(); break;
-        case 9: _t->onSwitchLanguage((*reinterpret_cast<std::add_pointer_t<QString>>(_a[1]))); break;
-        case 10: _t->onOpenSettingsDialog(); break;
-        case 11: _t->onOpenTutorialDialog(); break;
+        case 9: _t->onRotateCw90(); break;
+        case 10: _t->onRotateCcw90(); break;
+        case 11: _t->onRotate180(); break;
+        case 12: _t->onFlipHorizontal(); break;
+        case 13: _t->onFlipVertical(); break;
+        case 14: _t->onRotateAnglePreviewChanged(); break;
+        case 15: _t->onApplyRotation(); break;
+        case 16: _t->onScalePreviewChanged(); break;
+        case 17: _t->onApplyScale(); break;
+        case 18: _t->onOpacityPreviewChanged(); break;
+        case 19: _t->onApplyOpacity(); break;
+        case 20: _t->onCropRectChanged(); break;
+        case 21: _t->onResetCropRect(); break;
+        case 22: _t->onApplyCrop(); break;
+        case 23: _t->onSwitchLanguage((*reinterpret_cast<std::add_pointer_t<QString>>(_a[1]))); break;
+        case 24: _t->onOpenSettingsDialog(); break;
+        case 25: _t->onOpenTutorialDialog(); break;
+        case 26: _t->onOpenDesignSummaryDialog(); break;
         default: ;
         }
     }
@@ -143,14 +203,14 @@ int MainWindow::qt_metacall(QMetaObject::Call _c, int _id, void **_a)
     if (_id < 0)
         return _id;
     if (_c == QMetaObject::InvokeMetaMethod) {
-        if (_id < 12)
+        if (_id < 27)
             qt_static_metacall(this, _c, _id, _a);
-        _id -= 12;
+        _id -= 27;
     }
     if (_c == QMetaObject::RegisterMethodArgumentMetaType) {
-        if (_id < 12)
+        if (_id < 27)
             *reinterpret_cast<QMetaType *>(_a[0]) = QMetaType();
-        _id -= 12;
+        _id -= 27;
     }
     return _id;
 }
