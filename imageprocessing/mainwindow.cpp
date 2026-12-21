@@ -1,3 +1,4 @@
+#include "histogram.h"
 #include "mainwindow.h"
 
 #include <QAction>
@@ -149,6 +150,9 @@ void MainWindow::createActions() {
     m_flipVAct = new QAction(QString(), this);
     connect(m_flipVAct, &QAction::triggered, this, &MainWindow::onFlipVertical);
 
+    m_histogramAct = new QAction(QString(), this);
+    connect(m_histogramAct, &QAction::triggered, this, &MainWindow::onShowHistogram);
+
     m_langZhTwAct = new QAction(QStringLiteral("繁體中文"), this);
     m_langZhTwAct->setCheckable(true);
     connect(m_langZhTwAct, &QAction::triggered, this, [this]() { onSwitchLanguage(QStringLiteral("zh_TW")); });
@@ -215,6 +219,7 @@ void MainWindow::createMenusAndToolBars() {
     m_mainToolBar->addSeparator();
     m_mainToolBar->addAction(m_rotateCcwAct);
     m_mainToolBar->addAction(m_rotateCwAct);
+    m_mainToolBar->addAction(m_histogramAct);
     m_mainToolBar->addSeparator();
     m_mainToolBar->addAction(m_settingsAct);
     m_mainToolBar->addAction(m_tutorialAct);
@@ -686,6 +691,8 @@ void MainWindow::retranslateUi() {
     if (m_rotateCcwAct) m_rotateCcwAct->setText(isZh ? QStringLiteral("逆時針 90°") : QStringLiteral("Rotate CCW 90°"));
     if (m_flipHAct) m_flipHAct->setText(isZh ? QStringLiteral("水平翻轉") : QStringLiteral("Flip Horizontal"));
     if (m_flipVAct) m_flipVAct->setText(isZh ? QStringLiteral("垂直翻轉") : QStringLiteral("Flip Vertical"));
+    if (m_histogramAct) m_histogramAct->setText(isZh ? QStringLiteral("直方圖") : QStringLiteral("Histogram"));
+    if (m_histogramWindow) m_histogramWindow->setWindowTitle(isZh ? QStringLiteral("直方圖") : QStringLiteral("Histogram"));
 
     if (m_transformDock) m_transformDock->setWindowTitle(isZh ? QStringLiteral("幾何轉換與透明度") : QStringLiteral("Transform & Opacity"));
     if (m_colorDock) m_colorDock->setWindowTitle(isZh ? QStringLiteral("更改顏色") : QStringLiteral("Color Adjustment"));
@@ -1181,12 +1188,20 @@ void MainWindow::refreshCanvasDisplay() {
     m_canvasLabel->resize(pix.size());
 
     updateImageStatusLabel();
+
+    if (m_histogramWindow && m_histogramWindow->isVisible()) {
+        m_histogramWindow->setImage(m_originalImage);
+    }
 }
 
 void MainWindow::showEmptyDisplay(const QString &statusMessage) {
     m_canvasLabel->setPixmap(QPixmap());
     m_canvasLabel->resize(0, 0);
     m_centralStack->setCurrentWidget(m_emptyPage);
+
+    if (m_histogramWindow && m_histogramWindow->isVisible()) {
+        m_histogramWindow->setImage(QImage());
+    }
 
     retranslateUi();
     if (!statusMessage.isEmpty()) {
@@ -1532,6 +1547,24 @@ void MainWindow::onApplyPixelChange() {
     statusBar()->showMessage(QStringLiteral("已更新像素 (%1, %2)").arg(x).arg(y), 2000);
 }
 
+void MainWindow::onShowHistogram() {
+    if (m_originalImage.isNull()) {
+        return;
+    }
+
+    if (!m_histogramWindow) {
+        m_histogramWindow = new HistogramWindow(this);
+        m_histogramWindow->setWindowTitle(m_language == QStringLiteral("zh_TW")
+                                              ? QStringLiteral("直方圖")
+                                              : QStringLiteral("Histogram"));
+    }
+
+    m_histogramWindow->setImage(m_originalImage);
+    m_histogramWindow->show();
+    m_histogramWindow->raise();
+    m_histogramWindow->activateWindow();
+}
+
 void MainWindow::onOpenSettingsDialog() {
     QDialog dlg(this);
     dlg.setWindowTitle(QStringLiteral("設定選單"));
@@ -1672,6 +1705,7 @@ void MainWindow::updateActionStates() {
     m_rotateCcwAct->setEnabled(hasImage);
     m_flipHAct->setEnabled(hasImage);
     m_flipVAct->setEnabled(hasImage);
+    m_histogramAct->setEnabled(hasImage && !m_originalImage.isNull());
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {

@@ -3,11 +3,13 @@ QT += widgets
 CONFIG += c++17
 
 SOURCES += \
+    histogram.cpp \
     imagetransform.cpp \
     main.cpp \
     mainwindow.cpp
 
 HEADERS += \
+    histogram.h \
     imagetransform.h \
     mainwindow.h
 

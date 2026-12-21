@@ -17,6 +17,7 @@ class QComboBox;
 class QDockWidget;
 class QEvent;
 class QGroupBox;
+class HistogramWindow;
 class QLabel;
 class QMenu;
 class QPushButton;
@@ -74,6 +75,9 @@ private slots:
     void onCropRectChanged();
     void onResetCropRect();
     void onApplyCrop();
+
+    // 編輯流程 - 直方圖
+    void onShowHistogram();
 
     // 系統與輔助
     void onSwitchLanguage(const QString &langCode);
@@ -241,6 +245,9 @@ private:
     QAction *m_rotateCcwAct = nullptr;
     QAction *m_flipHAct = nullptr;
     QAction *m_flipVAct = nullptr;
+    QAction *m_histogramAct = nullptr;
+
+    HistogramWindow *m_histogramWindow = nullptr;
 
     QAction *m_transformDockAct = nullptr;
     QAction *m_colorDockAct = nullptr;
