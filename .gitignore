@@ -1,0 +1,22 @@
+# Qt Creator user settings
+.qtcreator/
+*.pro.user
+*.pro.user.*
+
+# Build outputs
+build/
+**/build/
+Makefile
+Makefile.Debug
+Makefile.Release
+.qmake.stash
+.qtc_clangd/
+
+# Compiled binaries and generated files
+*.o
+*.obj
+*.exe
+moc_*.cpp
+moc_predefs.h
+qrc_*.cpp
+ui_*.h

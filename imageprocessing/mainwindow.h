@@ -16,6 +16,7 @@ class QCloseEvent;
 class QComboBox;
 class QDockWidget;
 class QEvent;
+class QGroupBox;
 class QLabel;
 class QMenu;
 class QPushButton;
@@ -97,7 +98,10 @@ private:
     void setWorkingImage(const QImage &img, bool pushUndo = true, bool markModified = true);
     void commitActivePreviews();
     void resetAllControlValues();
+    void resetColorControlValues();
     void syncCropBounds();
+    void clampCropBounds();
+    void updateImageStatusLabel();
     QPixmap composeCanvasPixmap(const QImage &img) const;
     void refreshCanvasDisplay();
     void showEmptyDisplay(const QString &statusMessage = QString());
@@ -149,25 +153,53 @@ private:
 
     // Dock 1：幾何轉換、縮放、透明度與裁減
     QDockWidget *m_transformDock = nullptr;
+    QGroupBox *m_dirGroup = nullptr;
+    QPushButton *m_btnCcw90 = nullptr;
+    QPushButton *m_btnCw90 = nullptr;
+    QPushButton *m_btn180 = nullptr;
+    QPushButton *m_btnFlipH = nullptr;
+    QPushButton *m_btnFlipV = nullptr;
+    QPushButton *m_btnStep30 = nullptr;
+    QPushButton *m_btnStep60 = nullptr;
+    QLabel *m_anglePreviewLabel = nullptr;
+    QPushButton *m_btnSet30 = nullptr;
+    QPushButton *m_btnSet60 = nullptr;
+    QPushButton *m_applyRotBtn = nullptr;
     QSlider *m_rotateSlider = nullptr;
     QSpinBox *m_rotateSpin = nullptr;
 
+    QGroupBox *m_scaleGroup = nullptr;
+    QPushButton *m_applyScaleBtn = nullptr;
     QSlider *m_scaleSlider = nullptr;
     QSpinBox *m_scaleSpin = nullptr;
 
+    QGroupBox *m_opacityGroup = nullptr;
+    QLabel *m_opacityHintLabel = nullptr;
+    QPushButton *m_applyOpacityBtn = nullptr;
     QSlider *m_opacitySlider = nullptr;
     QSpinBox *m_opacitySpin = nullptr;
 
+    QGroupBox *m_cropGroup = nullptr;
     QCheckBox *m_cropOverlayCheck = nullptr;
+    QLabel *m_cropWLabel = nullptr;
+    QLabel *m_cropHLabel = nullptr;
     QSpinBox *m_cropXSpin = nullptr;
     QSpinBox *m_cropYSpin = nullptr;
     QSpinBox *m_cropWSpin = nullptr;
     QSpinBox *m_cropHSpin = nullptr;
+    QPushButton *m_resetCropBtn = nullptr;
+    QPushButton *m_applyCropBtn = nullptr;
     bool m_isDraggingCrop = false;
     QPoint m_cropDragStart;
 
     // Dock 2：更改顏色
     QDockWidget *m_colorDock = nullptr;
+    QLabel *m_brightnessLabel = nullptr;
+    QLabel *m_contrastLabel = nullptr;
+    QLabel *m_colorModeLabel = nullptr;
+    QLabel *m_hueLabel = nullptr;
+    QLabel *m_satLabel = nullptr;
+    QPushButton *m_applyColorBtn = nullptr;
     QSlider *m_brightnessSlider = nullptr;
     QSpinBox *m_brightnessSpin = nullptr;
     QSlider *m_contrastSlider = nullptr;
@@ -180,6 +212,7 @@ private:
 
     // Dock 3：更改像素
     QDockWidget *m_pixelDock = nullptr;
+    QPushButton *m_applyPixelBtn = nullptr;
     QSpinBox *m_pixelXSpin = nullptr;
     QSpinBox *m_pixelYSpin = nullptr;
     QSpinBox *m_pixelRSpin = nullptr;

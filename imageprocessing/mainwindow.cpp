@@ -11,6 +11,7 @@
 #include <QDialogButtonBox>
 #include <QDockWidget>
 #include <QEvent>
+#include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -84,9 +85,12 @@ void MainWindow::onSwitchLanguage(const QString &langCode) {
     qApp->removeTranslator(&m_translator);
 
     const QString qmPath = QStringLiteral(":/i18n/app_%1.qm").arg(langCode);
-    if (m_translator.load(qmPath)) {
+    if (QFile::exists(qmPath) && m_translator.load(qmPath)) {
         qApp->installTranslator(&m_translator);
     }
+
+    if (m_langZhTwAct) m_langZhTwAct->setChecked(m_language == QStringLiteral("zh_TW"));
+    if (m_langEnUsAct) m_langEnUsAct->setChecked(m_language == QStringLiteral("en_US"));
 
     retranslateUi();
     saveSettings();
@@ -321,33 +325,33 @@ void MainWindow::createTransformDock() {
     mainLayout->setSpacing(10);
 
     // --- 1. 轉換圖片方向（含 90° / 180° / 鏡像 / 30° / 60° / 任意角度） ---
-    auto *dirGroup = new QGroupBox(QStringLiteral("1. 轉換方向 (Orientation & Rotation)"), panel);
-    auto *dirLayout = new QVBoxLayout(dirGroup);
+    m_dirGroup = new QGroupBox(panel);
+    auto *dirLayout = new QVBoxLayout(m_dirGroup);
 
     auto *quickGrid = new QGridLayout();
-    auto *btnCcw90 = new QPushButton(QStringLiteral("逆時針 90°"), dirGroup);
-    auto *btnCw90 = new QPushButton(QStringLiteral("順時針 90°"), dirGroup);
-    auto *btn180 = new QPushButton(QStringLiteral("旋轉 180°"), dirGroup);
-    auto *btnFlipH = new QPushButton(QStringLiteral("水平翻轉"), dirGroup);
-    auto *btnFlipV = new QPushButton(QStringLiteral("垂直翻轉"), dirGroup);
-    auto *btnStep30 = new QPushButton(QStringLiteral("+30° 旋轉"), dirGroup);
-    auto *btnStep60 = new QPushButton(QStringLiteral("+60° 旋轉"), dirGroup);
+    m_btnCcw90 = new QPushButton(m_dirGroup);
+    m_btnCw90 = new QPushButton(m_dirGroup);
+    m_btn180 = new QPushButton(m_dirGroup);
+    m_btnFlipH = new QPushButton(m_dirGroup);
+    m_btnFlipV = new QPushButton(m_dirGroup);
+    m_btnStep30 = new QPushButton(QStringLiteral("+30°"), m_dirGroup);
+    m_btnStep60 = new QPushButton(QStringLiteral("+60°"), m_dirGroup);
 
-    quickGrid->addWidget(btnCcw90, 0, 0);
-    quickGrid->addWidget(btnCw90, 0, 1);
-    quickGrid->addWidget(btn180, 1, 0);
-    quickGrid->addWidget(btnFlipH, 1, 1);
-    quickGrid->addWidget(btnFlipV, 2, 0);
-    quickGrid->addWidget(btnStep30, 2, 1);
-    quickGrid->addWidget(btnStep60, 3, 0, 1, 2);
+    quickGrid->addWidget(m_btnCcw90, 0, 0);
+    quickGrid->addWidget(m_btnCw90, 0, 1);
+    quickGrid->addWidget(m_btn180, 1, 0);
+    quickGrid->addWidget(m_btnFlipH, 1, 1);
+    quickGrid->addWidget(m_btnFlipV, 2, 0);
+    quickGrid->addWidget(m_btnStep30, 2, 1);
+    quickGrid->addWidget(m_btnStep60, 3, 0, 1, 2);
 
     auto *angleRow = new QHBoxLayout();
-    m_rotateSlider = new QSlider(Qt::Horizontal, dirGroup);
+    m_rotateSlider = new QSlider(Qt::Horizontal, m_dirGroup);
     m_rotateSlider->setRange(-360, 360);
     m_rotateSlider->setSingleStep(15);
     m_rotateSlider->setPageStep(30);
 
-    m_rotateSpin = new QSpinBox(dirGroup);
+    m_rotateSpin = new QSpinBox(m_dirGroup);
     m_rotateSpin->setRange(-360, 360);
     m_rotateSpin->setSingleStep(15);
     m_rotateSpin->setSuffix(QStringLiteral("°"));
@@ -355,48 +359,49 @@ void MainWindow::createTransformDock() {
     angleRow->addWidget(m_rotateSpin);
 
     auto *presetAngleRow = new QHBoxLayout();
-    auto *btnSet30 = new QPushButton(QStringLiteral("設為 30°"), dirGroup);
-    auto *btnSet60 = new QPushButton(QStringLiteral("設為 60°"), dirGroup);
-    auto *applyRotBtn = new QPushButton(QStringLiteral("套用角度旋轉"), dirGroup);
-    applyRotBtn->setObjectName(QStringLiteral("ApplyRotBtn"));
-    presetAngleRow->addWidget(btnSet30);
-    presetAngleRow->addWidget(btnSet60);
+    m_btnSet30 = new QPushButton(m_dirGroup);
+    m_btnSet60 = new QPushButton(m_dirGroup);
+    m_applyRotBtn = new QPushButton(m_dirGroup);
+    m_applyRotBtn->setObjectName(QStringLiteral("ApplyRotBtn"));
+    presetAngleRow->addWidget(m_btnSet30);
+    presetAngleRow->addWidget(m_btnSet60);
 
+    m_anglePreviewLabel = new QLabel(m_dirGroup);
     dirLayout->addLayout(quickGrid);
-    dirLayout->addWidget(new QLabel(QStringLiteral("任意角度預覽（如 30° 轉 60°）："), dirGroup));
+    dirLayout->addWidget(m_anglePreviewLabel);
     dirLayout->addLayout(angleRow);
     dirLayout->addLayout(presetAngleRow);
-    dirLayout->addWidget(applyRotBtn);
+    dirLayout->addWidget(m_applyRotBtn);
 
-    connect(btnCcw90, &QPushButton::clicked, this, &MainWindow::onRotateCcw90);
-    connect(btnCw90, &QPushButton::clicked, this, &MainWindow::onRotateCw90);
-    connect(btn180, &QPushButton::clicked, this, &MainWindow::onRotate180);
-    connect(btnFlipH, &QPushButton::clicked, this, &MainWindow::onFlipHorizontal);
-    connect(btnFlipV, &QPushButton::clicked, this, &MainWindow::onFlipVertical);
-    connect(btnStep30, &QPushButton::clicked, this, [this]() {
+    connect(m_btnCcw90, &QPushButton::clicked, this, &MainWindow::onRotateCcw90);
+    connect(m_btnCw90, &QPushButton::clicked, this, &MainWindow::onRotateCw90);
+    connect(m_btn180, &QPushButton::clicked, this, &MainWindow::onRotate180);
+    connect(m_btnFlipH, &QPushButton::clicked, this, &MainWindow::onFlipHorizontal);
+    connect(m_btnFlipV, &QPushButton::clicked, this, &MainWindow::onFlipVertical);
+    connect(m_btnStep30, &QPushButton::clicked, this, [this]() {
         m_rotateSpin->setValue(m_rotateSpin->value() + 30);
     });
-    connect(btnStep60, &QPushButton::clicked, this, [this]() {
+    connect(m_btnStep60, &QPushButton::clicked, this, [this]() {
         m_rotateSpin->setValue(m_rotateSpin->value() + 60);
     });
-    connect(btnSet30, &QPushButton::clicked, this, [this]() { m_rotateSpin->setValue(30); });
-    connect(btnSet60, &QPushButton::clicked, this, [this]() { m_rotateSpin->setValue(60); });
+    connect(m_btnSet30, &QPushButton::clicked, this, [this]() { m_rotateSpin->setValue(30); });
+    connect(m_btnSet60, &QPushButton::clicked, this, [this]() { m_rotateSpin->setValue(60); });
 
     connect(m_rotateSlider, &QSlider::valueChanged, m_rotateSpin, &QSpinBox::setValue);
     connect(m_rotateSpin, qOverload<int>(&QSpinBox::valueChanged), m_rotateSlider, &QSlider::setValue);
     connect(m_rotateSlider, &QSlider::valueChanged, this, &MainWindow::onRotateAnglePreviewChanged);
-    connect(applyRotBtn, &QPushButton::clicked, this, &MainWindow::onApplyRotation);
+    connect(m_applyRotBtn, &QPushButton::clicked, this, &MainWindow::onApplyRotation);
 
     // --- 2. 圖片放大縮小 ---
-    auto *scaleGroup = new QGroupBox(QStringLiteral("2. 放大縮小 (Scale)"), panel);
-    auto *scaleLayout = new QVBoxLayout(scaleGroup);
+    m_scaleGroup = new QGroupBox(panel);
+    auto *scaleLayout = new QVBoxLayout(m_scaleGroup);
 
     auto *scaleRow = new QHBoxLayout();
-    m_scaleSlider = new QSlider(Qt::Horizontal, scaleGroup);
+    m_scaleSlider = new QSlider(Qt::Horizontal, m_scaleGroup);
     m_scaleSlider->setRange(10, 400);
     m_scaleSlider->setValue(100);
 
-    m_scaleSpin = new QSpinBox(scaleGroup);
+    m_scaleSpin = new QSpinBox(m_scaleGroup);
     m_scaleSpin->setRange(10, 400);
     m_scaleSpin->setValue(100);
     m_scaleSpin->setSuffix(QStringLiteral("%"));
@@ -404,21 +409,21 @@ void MainWindow::createTransformDock() {
     scaleRow->addWidget(m_scaleSpin);
 
     auto *scalePresetRow = new QHBoxLayout();
-    auto *btnScale50 = new QPushButton(QStringLiteral("50%"), scaleGroup);
-    auto *btnScale100 = new QPushButton(QStringLiteral("100%"), scaleGroup);
-    auto *btnScale150 = new QPushButton(QStringLiteral("150%"), scaleGroup);
-    auto *btnScale200 = new QPushButton(QStringLiteral("200%"), scaleGroup);
+    auto *btnScale50 = new QPushButton(QStringLiteral("50%"), m_scaleGroup);
+    auto *btnScale100 = new QPushButton(QStringLiteral("100%"), m_scaleGroup);
+    auto *btnScale150 = new QPushButton(QStringLiteral("150%"), m_scaleGroup);
+    auto *btnScale200 = new QPushButton(QStringLiteral("200%"), m_scaleGroup);
     scalePresetRow->addWidget(btnScale50);
     scalePresetRow->addWidget(btnScale100);
     scalePresetRow->addWidget(btnScale150);
     scalePresetRow->addWidget(btnScale200);
 
-    auto *applyScaleBtn = new QPushButton(QStringLiteral("套用縮放"), scaleGroup);
-    applyScaleBtn->setObjectName(QStringLiteral("ApplyScaleBtn"));
+    m_applyScaleBtn = new QPushButton(m_scaleGroup);
+    m_applyScaleBtn->setObjectName(QStringLiteral("ApplyScaleBtn"));
 
     scaleLayout->addLayout(scaleRow);
     scaleLayout->addLayout(scalePresetRow);
-    scaleLayout->addWidget(applyScaleBtn);
+    scaleLayout->addWidget(m_applyScaleBtn);
 
     connect(btnScale50, &QPushButton::clicked, this, [this]() { m_scaleSpin->setValue(50); });
     connect(btnScale100, &QPushButton::clicked, this, [this]() { m_scaleSpin->setValue(100); });
@@ -427,69 +432,73 @@ void MainWindow::createTransformDock() {
     connect(m_scaleSlider, &QSlider::valueChanged, m_scaleSpin, &QSpinBox::setValue);
     connect(m_scaleSpin, qOverload<int>(&QSpinBox::valueChanged), m_scaleSlider, &QSlider::setValue);
     connect(m_scaleSlider, &QSlider::valueChanged, this, &MainWindow::onScalePreviewChanged);
-    connect(applyScaleBtn, &QPushButton::clicked, this, &MainWindow::onApplyScale);
+    connect(m_applyScaleBtn, &QPushButton::clicked, this, &MainWindow::onApplyScale);
 
     // --- 3. 修改圖片透明度 ---
-    auto *opacityGroup = new QGroupBox(QStringLiteral("3. 修改透明度 (Opacity)"), panel);
-    auto *opacityLayout = new QVBoxLayout(opacityGroup);
+    m_opacityGroup = new QGroupBox(panel);
+    auto *opacityLayout = new QVBoxLayout(m_opacityGroup);
 
     auto *opacityRow = new QHBoxLayout();
-    m_opacitySlider = new QSlider(Qt::Horizontal, opacityGroup);
+    m_opacitySlider = new QSlider(Qt::Horizontal, m_opacityGroup);
     m_opacitySlider->setRange(0, 100);
     m_opacitySlider->setValue(100);
 
-    m_opacitySpin = new QSpinBox(opacityGroup);
+    m_opacitySpin = new QSpinBox(m_opacityGroup);
     m_opacitySpin->setRange(0, 100);
     m_opacitySpin->setValue(100);
     m_opacitySpin->setSuffix(QStringLiteral("%"));
     opacityRow->addWidget(m_opacitySlider);
     opacityRow->addWidget(m_opacitySpin);
 
-    auto *applyOpacityBtn = new QPushButton(QStringLiteral("套用透明度"), opacityGroup);
-    applyOpacityBtn->setObjectName(QStringLiteral("ApplyOpacityBtn"));
+    m_applyOpacityBtn = new QPushButton(m_opacityGroup);
+    m_applyOpacityBtn->setObjectName(QStringLiteral("ApplyOpacityBtn"));
 
-    opacityLayout->addWidget(new QLabel(QStringLiteral("不透明度 (0% 全透明 ~ 100% 不透明)："), opacityGroup));
+    m_opacityHintLabel = new QLabel(m_opacityGroup);
+    opacityLayout->addWidget(m_opacityHintLabel);
     opacityLayout->addLayout(opacityRow);
-    opacityLayout->addWidget(applyOpacityBtn);
+    opacityLayout->addWidget(m_applyOpacityBtn);
 
     connect(m_opacitySlider, &QSlider::valueChanged, m_opacitySpin, &QSpinBox::setValue);
     connect(m_opacitySpin, qOverload<int>(&QSpinBox::valueChanged), m_opacitySlider, &QSlider::setValue);
     connect(m_opacitySlider, &QSlider::valueChanged, this, &MainWindow::onOpacityPreviewChanged);
-    connect(applyOpacityBtn, &QPushButton::clicked, this, &MainWindow::onApplyOpacity);
+    connect(m_applyOpacityBtn, &QPushButton::clicked, this, &MainWindow::onApplyOpacity);
 
     // --- 4. 將圖片裁減 ---
-    auto *cropGroup = new QGroupBox(QStringLiteral("4. 圖片裁減 (Crop)"), panel);
-    auto *cropLayout = new QVBoxLayout(cropGroup);
+    m_cropGroup = new QGroupBox(panel);
+    auto *cropLayout = new QVBoxLayout(m_cropGroup);
 
-    m_cropOverlayCheck = new QCheckBox(QStringLiteral("顯示裁減框並允許畫布拖曳框選"), cropGroup);
+    m_cropOverlayCheck = new QCheckBox(m_cropGroup);
     m_cropOverlayCheck->setChecked(false);
 
     auto *cropGrid = new QGridLayout();
-    m_cropXSpin = new QSpinBox(cropGroup);
-    m_cropYSpin = new QSpinBox(cropGroup);
-    m_cropWSpin = new QSpinBox(cropGroup);
-    m_cropHSpin = new QSpinBox(cropGroup);
+    m_cropXSpin = new QSpinBox(m_cropGroup);
+    m_cropYSpin = new QSpinBox(m_cropGroup);
+    m_cropWSpin = new QSpinBox(m_cropGroup);
+    m_cropHSpin = new QSpinBox(m_cropGroup);
 
     m_cropXSpin->setRange(0, 99999);
     m_cropYSpin->setRange(0, 99999);
     m_cropWSpin->setRange(1, 99999);
     m_cropHSpin->setRange(1, 99999);
 
-    cropGrid->addWidget(new QLabel(QStringLiteral("X:"), cropGroup), 0, 0);
+    m_cropWLabel = new QLabel(m_cropGroup);
+    m_cropHLabel = new QLabel(m_cropGroup);
+
+    cropGrid->addWidget(new QLabel(QStringLiteral("X:"), m_cropGroup), 0, 0);
     cropGrid->addWidget(m_cropXSpin, 0, 1);
-    cropGrid->addWidget(new QLabel(QStringLiteral("Y:"), cropGroup), 0, 2);
+    cropGrid->addWidget(new QLabel(QStringLiteral("Y:"), m_cropGroup), 0, 2);
     cropGrid->addWidget(m_cropYSpin, 0, 3);
-    cropGrid->addWidget(new QLabel(QStringLiteral("寬 W:"), cropGroup), 1, 0);
+    cropGrid->addWidget(m_cropWLabel, 1, 0);
     cropGrid->addWidget(m_cropWSpin, 1, 1);
-    cropGrid->addWidget(new QLabel(QStringLiteral("高 H:"), cropGroup), 1, 2);
+    cropGrid->addWidget(m_cropHLabel, 1, 2);
     cropGrid->addWidget(m_cropHSpin, 1, 3);
 
     auto *cropBtnRow = new QHBoxLayout();
-    auto *resetCropBtn = new QPushButton(QStringLiteral("選取全圖"), cropGroup);
-    auto *applyCropBtn = new QPushButton(QStringLiteral("套用裁減"), cropGroup);
-    applyCropBtn->setObjectName(QStringLiteral("ApplyCropBtn"));
-    cropBtnRow->addWidget(resetCropBtn);
-    cropBtnRow->addWidget(applyCropBtn);
+    m_resetCropBtn = new QPushButton(m_cropGroup);
+    m_applyCropBtn = new QPushButton(m_cropGroup);
+    m_applyCropBtn->setObjectName(QStringLiteral("ApplyCropBtn"));
+    cropBtnRow->addWidget(m_resetCropBtn);
+    cropBtnRow->addWidget(m_applyCropBtn);
 
     cropLayout->addWidget(m_cropOverlayCheck);
     cropLayout->addLayout(cropGrid);
@@ -500,13 +509,13 @@ void MainWindow::createTransformDock() {
     connect(m_cropYSpin, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onCropRectChanged);
     connect(m_cropWSpin, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onCropRectChanged);
     connect(m_cropHSpin, qOverload<int>(&QSpinBox::valueChanged), this, &MainWindow::onCropRectChanged);
-    connect(resetCropBtn, &QPushButton::clicked, this, &MainWindow::onResetCropRect);
-    connect(applyCropBtn, &QPushButton::clicked, this, &MainWindow::onApplyCrop);
+    connect(m_resetCropBtn, &QPushButton::clicked, this, &MainWindow::onResetCropRect);
+    connect(m_applyCropBtn, &QPushButton::clicked, this, &MainWindow::onApplyCrop);
 
-    mainLayout->addWidget(dirGroup);
-    mainLayout->addWidget(scaleGroup);
-    mainLayout->addWidget(opacityGroup);
-    mainLayout->addWidget(cropGroup);
+    mainLayout->addWidget(m_dirGroup);
+    mainLayout->addWidget(m_scaleGroup);
+    mainLayout->addWidget(m_opacityGroup);
+    mainLayout->addWidget(m_cropGroup);
     mainLayout->addStretch();
 
     scrollContainer->setWidget(panel);
@@ -567,20 +576,26 @@ void MainWindow::createColorDock() {
     satRow->addWidget(m_satSlider);
     satRow->addWidget(m_satSpin);
 
-    auto *applyColorBtn = new QPushButton(panel);
-    applyColorBtn->setObjectName(QStringLiteral("ApplyColorBtn"));
+    m_applyColorBtn = new QPushButton(panel);
+    m_applyColorBtn->setObjectName(QStringLiteral("ApplyColorBtn"));
 
-    layout->addWidget(new QLabel(QStringLiteral("亮度 (Brightness)"), panel));
+    m_brightnessLabel = new QLabel(panel);
+    m_contrastLabel = new QLabel(panel);
+    m_colorModeLabel = new QLabel(panel);
+    m_hueLabel = new QLabel(panel);
+    m_satLabel = new QLabel(panel);
+
+    layout->addWidget(m_brightnessLabel);
     layout->addLayout(brightRow);
-    layout->addWidget(new QLabel(QStringLiteral("對比 (Contrast)"), panel));
+    layout->addWidget(m_contrastLabel);
     layout->addLayout(contrastRow);
-    layout->addWidget(new QLabel(QStringLiteral("色彩模式 (Color Mode)"), panel));
+    layout->addWidget(m_colorModeLabel);
     layout->addWidget(m_colorModeCombo);
-    layout->addWidget(new QLabel(QStringLiteral("色相偏移 (Hue Shift)"), panel));
+    layout->addWidget(m_hueLabel);
     layout->addLayout(hueRow);
-    layout->addWidget(new QLabel(QStringLiteral("飽和度 (Saturation)"), panel));
+    layout->addWidget(m_satLabel);
     layout->addLayout(satRow);
-    layout->addWidget(applyColorBtn);
+    layout->addWidget(m_applyColorBtn);
     layout->addStretch();
 
     m_colorDock->setWidget(panel);
@@ -603,7 +618,7 @@ void MainWindow::createColorDock() {
     connect(m_colorModeCombo, qOverload<int>(&QComboBox::currentIndexChanged), this, &MainWindow::onColorPreviewChanged);
     connect(m_hueSlider, &QSlider::valueChanged, this, &MainWindow::onColorPreviewChanged);
     connect(m_satSlider, &QSlider::valueChanged, this, &MainWindow::onColorPreviewChanged);
-    connect(applyColorBtn, &QPushButton::clicked, this, &MainWindow::onApplyColorAdjustments);
+    connect(m_applyColorBtn, &QPushButton::clicked, this, &MainWindow::onApplyColorAdjustments);
 }
 
 void MainWindow::createPixelDock() {
@@ -626,15 +641,15 @@ void MainWindow::createPixelDock() {
     m_pixelBSpin = new QSpinBox(panel);
     m_pixelBSpin->setRange(0, 255);
 
-    auto *applyPixelBtn = new QPushButton(panel);
-    applyPixelBtn->setObjectName(QStringLiteral("ApplyPixelBtn"));
+    m_applyPixelBtn = new QPushButton(panel);
+    m_applyPixelBtn->setObjectName(QStringLiteral("ApplyPixelBtn"));
 
     layout->addRow(QStringLiteral("X:"), m_pixelXSpin);
     layout->addRow(QStringLiteral("Y:"), m_pixelYSpin);
     layout->addRow(QStringLiteral("R:"), m_pixelRSpin);
     layout->addRow(QStringLiteral("G:"), m_pixelGSpin);
     layout->addRow(QStringLiteral("B:"), m_pixelBSpin);
-    layout->addRow(applyPixelBtn);
+    layout->addRow(m_applyPixelBtn);
 
     m_pixelDock->setWidget(panel);
     addDockWidget(Qt::RightDockWidgetArea, m_pixelDock);
@@ -642,7 +657,7 @@ void MainWindow::createPixelDock() {
     m_pixelDockAct = m_pixelDock->toggleViewAction();
     m_imageMenu->addAction(m_pixelDockAct);
 
-    connect(applyPixelBtn, &QPushButton::clicked, this, &MainWindow::onApplyPixelChange);
+    connect(m_applyPixelBtn, &QPushButton::clicked, this, &MainWindow::onApplyPixelChange);
 }
 
 void MainWindow::retranslateUi() {
@@ -676,11 +691,56 @@ void MainWindow::retranslateUi() {
     if (m_colorDock) m_colorDock->setWindowTitle(isZh ? QStringLiteral("更改顏色") : QStringLiteral("Color Adjustment"));
     if (m_pixelDock) m_pixelDock->setWindowTitle(isZh ? QStringLiteral("更改像素") : QStringLiteral("Pixel Edit"));
 
-    if (auto *btn = findChild<QPushButton *>(QStringLiteral("ApplyColorBtn"))) {
-        btn->setText(isZh ? QStringLiteral("套用色彩調整") : QStringLiteral("Apply Color"));
+    // Dock 1：幾何轉換、縮放、透明度與裁減
+    if (m_dirGroup) m_dirGroup->setTitle(isZh ? QStringLiteral("1. 轉換方向 (Orientation & Rotation)") : QStringLiteral("1. Orientation & Rotation"));
+    if (m_btnCcw90) m_btnCcw90->setText(isZh ? QStringLiteral("逆時針 90°") : QStringLiteral("Rotate CCW 90°"));
+    if (m_btnCw90) m_btnCw90->setText(isZh ? QStringLiteral("順時針 90°") : QStringLiteral("Rotate CW 90°"));
+    if (m_btn180) m_btn180->setText(isZh ? QStringLiteral("旋轉 180°") : QStringLiteral("Rotate 180°"));
+    if (m_btnFlipH) m_btnFlipH->setText(isZh ? QStringLiteral("水平翻轉") : QStringLiteral("Flip Horizontal"));
+    if (m_btnFlipV) m_btnFlipV->setText(isZh ? QStringLiteral("垂直翻轉") : QStringLiteral("Flip Vertical"));
+    if (m_btnStep30) m_btnStep30->setText(isZh ? QStringLiteral("+30° 旋轉") : QStringLiteral("+30° Step"));
+    if (m_btnStep60) m_btnStep60->setText(isZh ? QStringLiteral("+60° 旋轉") : QStringLiteral("+60° Step"));
+    if (m_anglePreviewLabel) m_anglePreviewLabel->setText(isZh ? QStringLiteral("任意角度預覽（如 30° 轉 60°）：") : QStringLiteral("Angle preview (e.g. 30° to 60°):"));
+    if (m_btnSet30) m_btnSet30->setText(isZh ? QStringLiteral("設為 30°") : QStringLiteral("Set 30°"));
+    if (m_btnSet60) m_btnSet60->setText(isZh ? QStringLiteral("設為 60°") : QStringLiteral("Set 60°"));
+    if (m_applyRotBtn) m_applyRotBtn->setText(isZh ? QStringLiteral("套用角度旋轉") : QStringLiteral("Apply Rotation"));
+
+    if (m_scaleGroup) m_scaleGroup->setTitle(isZh ? QStringLiteral("2. 放大縮小 (Scale)") : QStringLiteral("2. Scale"));
+    if (m_applyScaleBtn) m_applyScaleBtn->setText(isZh ? QStringLiteral("套用縮放") : QStringLiteral("Apply Scale"));
+
+    if (m_opacityGroup) m_opacityGroup->setTitle(isZh ? QStringLiteral("3. 修改透明度 (Opacity)") : QStringLiteral("3. Opacity"));
+    if (m_opacityHintLabel) m_opacityHintLabel->setText(isZh ? QStringLiteral("不透明度 (0% 全透明 ~ 100% 不透明)：") : QStringLiteral("Opacity (0% transparent ~ 100% opaque):"));
+    if (m_applyOpacityBtn) m_applyOpacityBtn->setText(isZh ? QStringLiteral("套用透明度") : QStringLiteral("Apply Opacity"));
+
+    if (m_cropGroup) m_cropGroup->setTitle(isZh ? QStringLiteral("4. 圖片裁減 (Crop)") : QStringLiteral("4. Crop"));
+    if (m_cropOverlayCheck) m_cropOverlayCheck->setText(isZh ? QStringLiteral("顯示裁減框並允許畫布拖曳框選") : QStringLiteral("Show crop box & drag on canvas"));
+    if (m_cropWLabel) m_cropWLabel->setText(isZh ? QStringLiteral("寬 W:") : QStringLiteral("W:"));
+    if (m_cropHLabel) m_cropHLabel->setText(isZh ? QStringLiteral("高 H:") : QStringLiteral("H:"));
+    if (m_resetCropBtn) m_resetCropBtn->setText(isZh ? QStringLiteral("選取全圖") : QStringLiteral("Select All"));
+    if (m_applyCropBtn) m_applyCropBtn->setText(isZh ? QStringLiteral("套用裁減") : QStringLiteral("Apply Crop"));
+
+    // Dock 2：更改顏色
+    if (m_brightnessLabel) m_brightnessLabel->setText(isZh ? QStringLiteral("亮度 (Brightness)") : QStringLiteral("Brightness"));
+    if (m_contrastLabel) m_contrastLabel->setText(isZh ? QStringLiteral("對比 (Contrast)") : QStringLiteral("Contrast"));
+    if (m_colorModeLabel) m_colorModeLabel->setText(isZh ? QStringLiteral("色彩模式 (Color Mode)") : QStringLiteral("Color Mode"));
+    if (m_hueLabel) m_hueLabel->setText(isZh ? QStringLiteral("色相偏移 (Hue Shift)") : QStringLiteral("Hue Shift"));
+    if (m_satLabel) m_satLabel->setText(isZh ? QStringLiteral("飽和度 (Saturation)") : QStringLiteral("Saturation"));
+    if (m_colorModeCombo && m_colorModeCombo->count() >= 7) {
+        m_colorModeCombo->setItemText(0, isZh ? QStringLiteral("無濾鏡 (None)") : QStringLiteral("None"));
+        m_colorModeCombo->setItemText(1, isZh ? QStringLiteral("色相／飽和度 (Hue / Saturation)") : QStringLiteral("Hue / Saturation"));
+        m_colorModeCombo->setItemText(2, isZh ? QStringLiteral("灰階 (Grayscale)") : QStringLiteral("Grayscale"));
+        m_colorModeCombo->setItemText(3, isZh ? QStringLiteral("反色 (Invert)") : QStringLiteral("Invert"));
+        m_colorModeCombo->setItemText(4, isZh ? QStringLiteral("暖色調 (Warm Tone)") : QStringLiteral("Warm Tone"));
+        m_colorModeCombo->setItemText(5, isZh ? QStringLiteral("冷色調 (Cool Tone)") : QStringLiteral("Cool Tone"));
+        m_colorModeCombo->setItemText(6, isZh ? QStringLiteral("復古褐色 (Sepia)") : QStringLiteral("Sepia"));
     }
-    if (auto *btn = findChild<QPushButton *>(QStringLiteral("ApplyPixelBtn"))) {
-        btn->setText(isZh ? QStringLiteral("套用單點像素") : QStringLiteral("Apply Pixel"));
+    if (m_applyColorBtn) {
+        m_applyColorBtn->setText(isZh ? QStringLiteral("套用色彩調整") : QStringLiteral("Apply Color"));
+    }
+
+    // Dock 3：更改像素
+    if (m_applyPixelBtn) {
+        m_applyPixelBtn->setText(isZh ? QStringLiteral("套用單點像素") : QStringLiteral("Apply Pixel"));
     }
 
     if (m_tutorialAct) m_tutorialAct->setText(isZh ? QStringLiteral("使用教學") : QStringLiteral("Tutorial"));
@@ -701,8 +761,12 @@ void MainWindow::retranslateUi() {
         m_emptyNewBtn->setText(isZh ? QStringLiteral("新增空白影像") : QStringLiteral("New Blank Image"));
     }
 
-    if (m_statusImageLabel && m_currentImage.isNull()) {
-        m_statusImageLabel->setText(isZh ? QStringLiteral("影像: 無") : QStringLiteral("Image: None"));
+    if (m_statusImageLabel) {
+        if (m_currentImage.isNull()) {
+            m_statusImageLabel->setText(isZh ? QStringLiteral("影像: 無") : QStringLiteral("Image: None"));
+        } else {
+            updateImageStatusLabel();
+        }
     }
     if (m_statusPixelLabel && m_currentImage.isNull()) {
         m_statusPixelLabel->setText(isZh ? QStringLiteral("座標: (-, -) | RGBA: (-, -, -, -)")
@@ -751,17 +815,16 @@ bool MainWindow::loadAndValidateImage(const QString &filePath,
     return true;
 }
 
-void MainWindow::resetAllControlValues() {
-    m_isAdjustingColor = false;
-    m_isAdjustingRotate = false;
-    m_isAdjustingScale = false;
-    m_isAdjustingOpacity = false;
-
+void MainWindow::resetColorControlValues() {
     m_brightnessSlider->blockSignals(true);
+    m_brightnessSpin->blockSignals(true);
     m_contrastSlider->blockSignals(true);
+    m_contrastSpin->blockSignals(true);
     m_colorModeCombo->blockSignals(true);
     m_hueSlider->blockSignals(true);
+    m_hueSpin->blockSignals(true);
     m_satSlider->blockSignals(true);
+    m_satSpin->blockSignals(true);
 
     m_brightnessSlider->setValue(0);
     m_brightnessSpin->setValue(0);
@@ -774,10 +837,23 @@ void MainWindow::resetAllControlValues() {
     m_satSpin->setValue(0);
 
     m_brightnessSlider->blockSignals(false);
+    m_brightnessSpin->blockSignals(false);
     m_contrastSlider->blockSignals(false);
+    m_contrastSpin->blockSignals(false);
     m_colorModeCombo->blockSignals(false);
     m_hueSlider->blockSignals(false);
+    m_hueSpin->blockSignals(false);
     m_satSlider->blockSignals(false);
+    m_satSpin->blockSignals(false);
+}
+
+void MainWindow::resetAllControlValues() {
+    m_isAdjustingColor = false;
+    m_isAdjustingRotate = false;
+    m_isAdjustingScale = false;
+    m_isAdjustingOpacity = false;
+
+    resetColorControlValues();
 
     m_rotateSlider->blockSignals(true);
     m_rotateSpin->blockSignals(true);
@@ -1041,6 +1117,58 @@ QPixmap MainWindow::composeCanvasPixmap(const QImage &img) const {
     return canvas;
 }
 
+void MainWindow::clampCropBounds() {
+    if (m_currentImage.isNull() || !m_cropXSpin) {
+        return;
+    }
+    const int w = m_currentImage.width();
+    const int h = m_currentImage.height();
+
+    const int curX = std::clamp(m_cropXSpin->value(), 0, std::max(0, w - 1));
+    const int curY = std::clamp(m_cropYSpin->value(), 0, std::max(0, h - 1));
+    const int curW = std::clamp(m_cropWSpin->value(), 1, std::max(1, w - curX));
+    const int curH = std::clamp(m_cropHSpin->value(), 1, std::max(1, h - curY));
+
+    m_cropXSpin->blockSignals(true);
+    m_cropYSpin->blockSignals(true);
+    m_cropWSpin->blockSignals(true);
+    m_cropHSpin->blockSignals(true);
+
+    m_cropXSpin->setRange(0, std::max(0, w - 1));
+    m_cropYSpin->setRange(0, std::max(0, h - 1));
+    m_cropWSpin->setRange(1, std::max(1, w));
+    m_cropHSpin->setRange(1, std::max(1, h));
+
+    m_cropXSpin->setValue(curX);
+    m_cropYSpin->setValue(curY);
+    m_cropWSpin->setValue(curW);
+    m_cropHSpin->setValue(curH);
+
+    m_cropXSpin->blockSignals(false);
+    m_cropYSpin->blockSignals(false);
+    m_cropWSpin->blockSignals(false);
+    m_cropHSpin->blockSignals(false);
+}
+
+void MainWindow::updateImageStatusLabel() {
+    if (!m_statusImageLabel || m_currentImage.isNull()) {
+        return;
+    }
+    const bool isZh = (m_language == QStringLiteral("zh_TW"));
+    const QString displayName = m_currentFilePath.isEmpty()
+                                    ? (isZh ? QStringLiteral("空白影像") : QStringLiteral("Blank Image"))
+                                    : QFileInfo(m_currentFilePath).fileName();
+    m_statusImageLabel->setText(
+        (isZh ? QStringLiteral("檔名: %1 | 尺寸: %2 x %3 | 原圖: %4 x %5")
+              : QStringLiteral("File: %1 | Size: %2 x %3 | Original: %4 x %5"))
+            .arg(displayName)
+            .arg(m_currentImage.width())
+            .arg(m_currentImage.height())
+            .arg(m_originalImage.width())
+            .arg(m_originalImage.height())
+        );
+}
+
 void MainWindow::refreshCanvasDisplay() {
     if (m_currentImage.isNull()) {
         showEmptyDisplay();
@@ -1052,17 +1180,7 @@ void MainWindow::refreshCanvasDisplay() {
     m_canvasLabel->setPixmap(pix);
     m_canvasLabel->resize(pix.size());
 
-    const QString displayName = m_currentFilePath.isEmpty()
-                                    ? QStringLiteral("空白影像")
-                                    : QFileInfo(m_currentFilePath).fileName();
-    m_statusImageLabel->setText(
-        QStringLiteral("檔名: %1 | 尺寸: %2 x %3 | 原圖: %4 x %5")
-            .arg(displayName)
-            .arg(m_currentImage.width())
-            .arg(m_currentImage.height())
-            .arg(m_originalImage.width())
-            .arg(m_originalImage.height())
-        );
+    updateImageStatusLabel();
 }
 
 void MainWindow::showEmptyDisplay(const QString &statusMessage) {
@@ -1077,16 +1195,37 @@ void MainWindow::showEmptyDisplay(const QString &statusMessage) {
 }
 
 void MainWindow::onUndo() {
+    const bool isZh = (m_language == QStringLiteral("zh_TW"));
+    // 若正在預覽尚未套用，先取消目前預覽並還原基準圖，避免直接跳過基準圖多退一步
+    if (m_isAdjustingColor || m_isAdjustingRotate || m_isAdjustingScale || m_isAdjustingOpacity) {
+        if (m_isAdjustingColor) {
+            m_currentImage = m_baseColorImage.copy();
+        } else if (m_isAdjustingRotate) {
+            m_currentImage = m_baseRotateImage.copy();
+        } else if (m_isAdjustingScale) {
+            m_currentImage = m_baseScaleImage.copy();
+        } else if (m_isAdjustingOpacity) {
+            m_currentImage = m_baseOpacityImage.copy();
+        }
+        resetAllControlValues();
+        clampCropBounds();
+        refreshCanvasDisplay();
+        updateActionStates();
+        statusBar()->showMessage(isZh ? QStringLiteral("已取消尚未套用的預覽")
+                                      : QStringLiteral("Cancelled uncommitted preview"), 2000);
+        return;
+    }
+
     if (m_undoStack.isEmpty()) {
         return;
     }
     resetAllControlValues();
     m_currentImage = m_undoStack.pop();
     m_isModified = true;
-    syncCropBounds();
+    clampCropBounds();
     refreshCanvasDisplay();
     updateActionStates();
-    statusBar()->showMessage(QStringLiteral("已復原一步"), 2000);
+    statusBar()->showMessage(isZh ? QStringLiteral("已復原一步") : QStringLiteral("Undid last step"), 2000);
 }
 
 void MainWindow::onResetImage() {
@@ -1156,12 +1295,13 @@ void MainWindow::onRotateAnglePreviewChanged() {
         if (m_isAdjustingOpacity) onApplyOpacity();
         m_baseRotateImage = m_currentImage.copy();
         m_isAdjustingRotate = true;
+        updateActionStates();
     }
 
     const int angle = m_rotateSlider->value();
     // 每次皆從基準圖計算（例如 30° 改為 60° 時不會產生二次插值模糊）
     m_currentImage = ImageTransform::rotateAngle(m_baseRotateImage, static_cast<double>(angle));
-    syncCropBounds();
+    clampCropBounds();
     refreshCanvasDisplay();
 }
 
@@ -1184,7 +1324,7 @@ void MainWindow::onApplyRotation() {
     m_rotateSlider->blockSignals(false);
     m_rotateSpin->blockSignals(false);
 
-    syncCropBounds();
+    clampCropBounds();
     updateActionStates();
     statusBar()->showMessage(QStringLiteral("已套用旋轉 %1°").arg(appliedAngle), 2000);
 }
@@ -1199,11 +1339,12 @@ void MainWindow::onScalePreviewChanged() {
         if (m_isAdjustingOpacity) onApplyOpacity();
         m_baseScaleImage = m_currentImage.copy();
         m_isAdjustingScale = true;
+        updateActionStates();
     }
 
     const int percent = m_scaleSlider->value();
     m_currentImage = ImageTransform::scaleByPercent(m_baseScaleImage, percent);
-    syncCropBounds();
+    clampCropBounds();
     refreshCanvasDisplay();
 }
 
@@ -1226,7 +1367,7 @@ void MainWindow::onApplyScale() {
     m_scaleSlider->blockSignals(false);
     m_scaleSpin->blockSignals(false);
 
-    syncCropBounds();
+    clampCropBounds();
     updateActionStates();
     statusBar()->showMessage(QStringLiteral("已套用縮放 %1%").arg(appliedPercent), 2000);
 }
@@ -1241,6 +1382,7 @@ void MainWindow::onOpacityPreviewChanged() {
         if (m_isAdjustingScale) onApplyScale();
         m_baseOpacityImage = m_currentImage.copy();
         m_isAdjustingOpacity = true;
+        updateActionStates();
     }
 
     const int opacity = m_opacitySlider->value();
@@ -1316,6 +1458,7 @@ void MainWindow::onColorPreviewChanged() {
         if (m_isAdjustingOpacity) onApplyOpacity();
         m_baseColorImage = m_currentImage.copy();
         m_isAdjustingColor = true;
+        updateActionStates();
     }
 
     const int brightness = m_brightnessSlider->value();
@@ -1356,8 +1499,11 @@ void MainWindow::onApplyColorAdjustments() {
 
     m_isAdjustingColor = false;
     m_isModified = true;
+    resetColorControlValues();
     updateActionStates();
-    statusBar()->showMessage(QStringLiteral("已套用色彩調整"), 2000);
+    statusBar()->showMessage(m_language == QStringLiteral("zh_TW")
+                                 ? QStringLiteral("已套用色彩調整")
+                                 : QStringLiteral("Applied color adjustments"), 2000);
 }
 
 void MainWindow::onApplyPixelChange() {
@@ -1515,10 +1661,12 @@ void MainWindow::onOpenDesignSummaryDialog() {
 
 void MainWindow::updateActionStates() {
     const bool hasImage = !m_currentImage.isNull();
+    const bool hasPendingPreview = m_isAdjustingColor || m_isAdjustingRotate ||
+                                   m_isAdjustingScale || m_isAdjustingOpacity;
     m_saveAct->setEnabled(hasImage);
     m_saveAsAct->setEnabled(hasImage);
     m_resetAct->setEnabled(hasImage && !m_originalImage.isNull());
-    m_undoAct->setEnabled(hasImage && !m_undoStack.isEmpty());
+    m_undoAct->setEnabled(hasImage && (hasPendingPreview || !m_undoStack.isEmpty()));
 
     m_rotateCwAct->setEnabled(hasImage);
     m_rotateCcwAct->setEnabled(hasImage);
@@ -1590,8 +1738,10 @@ void MainWindow::updateStatusPixelInfo(const QPoint &widgetPos) {
     const int y = widgetPos.y();
     if (x >= 0 && x < m_currentImage.width() && y >= 0 && y < m_currentImage.height()) {
         const QRgb px = m_currentImage.pixel(x, y);
+        const bool isZh = (m_language == QStringLiteral("zh_TW"));
         m_statusPixelLabel->setText(
-            QStringLiteral("座標: (%1, %2) | RGBA: (%3, %4, %5, %6)")
+            (isZh ? QStringLiteral("座標: (%1, %2) | RGBA: (%3, %4, %5, %6)")
+                  : QStringLiteral("Pos: (%1, %2) | RGBA: (%3, %4, %5, %6)"))
                 .arg(x).arg(y)
                 .arg(qRed(px)).arg(qGreen(px)).arg(qBlue(px)).arg(qAlpha(px))
             );
